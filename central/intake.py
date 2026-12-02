@@ -278,3 +278,64 @@ def submit(conn, key: str, values: dict, base_url: str = "") -> str:
     notify.notify_submission(f["title"], title,
                              {k: v for k, v in public.items() if v}, f["table"], rid, base_url)
     return rid
+
+
+# --- drafts: a signed-in person's half-filled sheets, kept between visits ---------
+
+def _ensure_drafts(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS intake_drafts (email TEXT NOT NULL, form TEXT NOT NULL, "
+                 "data TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (email, form))")
+
+
+def load_draft(conn, email: str, key: str) -> dict:
+    """The saved draft of sheet ``key`` for ``email`` ({} when there is none)."""
+    import json
+    if not email or key not in FORMS:
+        return {}
+    _ensure_drafts(conn)
+    row = conn.execute("SELECT data FROM intake_drafts WHERE email=? AND form=?",
+                       (email.strip().lower(), key)).fetchone()
+    try:
+        return json.loads(row[0]) if row else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def save_draft(conn, email: str, key: str, values: dict) -> None:
+    """Keep what has been typed so far; an empty draft removes the row."""
+    import json
+    if not email or key not in FORMS:
+        return
+    _ensure_drafts(conn)
+    email = email.strip().lower()
+    names = {fd["name"] for fd in data_fields(key)}
+    data = {k: v for k, v in values.items() if k in names and v not in (None, "", [], False)}
+    if not data:
+        conn.execute("DELETE FROM intake_drafts WHERE email=? AND form=?", (email, key))
+    else:
+        conn.execute("INSERT OR REPLACE INTO intake_drafts (email, form, data, updated_at) VALUES (?,?,?,?)",
+                     (email, key, json.dumps(data, default=str, ensure_ascii=False),
+                      datetime.now(timezone.utc).isoformat()))
+    conn.commit()
+
+
+def clear_draft(conn, email: str, key: str) -> None:
+    save_draft(conn, email, key, {})
+
+
+def missing_required(key: str, values: dict) -> list[str]:
+    """Names of required fields left empty."""
+    out = []
+    for fd in data_fields(key):
+        if not fd["required"]:
+            continue
+        v = values.get(fd["name"])
+        if isinstance(v, list):
+            empty = not v
+        elif isinstance(v, bool):
+            empty = not v
+        else:
+            empty = not (str(v).strip() if v is not None else "")
+        if empty:
+            out.append(fd["name"])
+    return out

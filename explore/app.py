@@ -34,57 +34,156 @@ def _read_creds_cached(image_b64: str):
     return c2pa_sign.read_credentials(_b.b64decode(image_b64))
 
 
+def _signed_in() -> dict | None:
+    """The site's signed-in person (the gdb_session cookie /explore shares with the site)."""
+    try:
+        from central import sessions
+        return sessions.from_request_headers(st.context.headers, st.context.cookies)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _intake_store() -> dict:
+    """What has been typed into each sheet this visit, by sheet: it outlives switching
+    between Artist / Studio / Lineage, which removes the other sheets' widgets."""
+    return st.session_state.setdefault("intake_drafts", {})
+
+
+def _wkey(key, name):
+    return f"ik_{key}_{name}"
+
+
+def _empty_for(fd):
+    return [] if fd["kind"] == "multiselect" else False if fd["kind"] == "checkbox" else \
+        None if fd["kind"] in ("select", "date") else ""
+
+
+def _intake_values(key) -> dict:
+    """Current values of sheet ``key`` (widgets first, then the kept draft)."""
+    from central import intake
+    d = _intake_store().get(key, {})
+    out = {}
+    for fd in intake.data_fields(key):
+        w = _wkey(key, fd["name"])
+        out[fd["name"]] = st.session_state[w] if w in st.session_state else d.get(fd["name"], _empty_for(fd))
+    return out
+
+
+def _flat_for_store(v):
+    import datetime as _d
+    return str(v) if isinstance(v, (_d.date, _d.datetime)) else v
+
+
+def _intake_submit(key, email):
+    from central import intake
+    vals = _intake_values(key)
+    miss = intake.missing_required(key, vals)
+    if miss:
+        st.session_state[f"ik_missing_{key}"] = miss
+        st.session_state.pop(f"ik_done_{key}", None)
+        return
+    clean = {k: (str(v) if v is not None and not isinstance(v, (list, bool, str)) else v) for k, v in vals.items()}
+    intake.submit(_conn(), key, {k: ("" if v is None else v) for k, v in clean.items()}, PUBLIC_BASE)
+    for fd in intake.data_fields(key):
+        st.session_state.pop(_wkey(key, fd["name"]), None)
+    _intake_store().pop(key, None)
+    st.session_state.pop(f"ik_missing_{key}", None)
+    st.session_state[f"ik_done_{key}"] = True
+    if email:
+        intake.clear_draft(_conn(), email, key)
+
+
+def _leave_guard(dirty: bool):
+    """Ask before leaving the page while a sheet has unsubmitted entries."""
+    import streamlit.components.v1 as components
+    components.html(
+        "<script>var w=window.parent;try{if(!w.__gdbGuard){w.__gdbGuard=1;w.addEventListener('beforeunload',"
+        "function(e){if(w.__gdbDirty){e.preventDefault();e.returnValue='';}});}w.__gdbDirty="
+        + ("true" if dirty else "false") + ";}catch(e){}</script>", height=0)
+
+
 def _render_intake(key):
     from central import intake
     f = intake.form(key)
+    me = _signed_in()
+    email = (me or {}).get("email") or ""
+    store = _intake_store()
+    # first visit to this sheet this session: bring back a signed-in person's saved draft
+    loaded = st.session_state.setdefault("intake_loaded", set())
+    if key not in loaded:
+        loaded.add(key)
+        if email and key not in store:
+            store[key] = intake.load_draft(_conn(), email, key)
+    draft = store.setdefault(key, {})
+    missing = set(st.session_state.get(f"ik_missing_{key}") or [])
+    # Streamlit drops (or blanks) a widget's state on a run that doesn't draw it, so a
+    # sheet that wasn't on screen last run is drawn again from its kept copy
+    fresh = st.session_state.get("ik_last_sheet") != key
+    st.session_state["ik_last_sheet"] = key
+
+    if st.session_state.pop(f"ik_done_{key}", False):
+        st.success("Thanks, it's submitted for review. It appears once an admin approves it.")
     if f.get("intro"):
         st.write(f["intro"])
-    with st.form(f"intake_{key}", clear_on_submit=True):
-        vals = {}
-        for fd in f["fields"]:
-            kind = fd["kind"]
-            if kind == "section":
-                st.markdown(f"##### {fd['label']}")
-                continue
-            lbl = fd["label"] + (" *" if fd["required"] else "") + \
-                ("  🔒 kept private" if fd["private"] else "")
-            help_ = fd.get("help")
-            name = fd["name"]
-            if kind == "textarea":
-                vals[name] = st.text_area(lbl, help=help_)
-            elif kind == "select":
-                # button pills instead of a dropdown (single choice)
-                if help_:
-                    st.caption(f"**{lbl}**  \n{help_}")
-                else:
-                    st.caption(f"**{lbl}**")
-                vals[name] = st.pills(lbl, intake.options_for(fd), selection_mode="single",
-                                      label_visibility="collapsed", key=f"pill_{key}_{name}") or ""
-            elif kind == "multiselect":
-                if help_:
-                    st.caption(f"**{lbl}**  \n{help_}")
-                else:
-                    st.caption(f"**{lbl}**")
-                vals[name] = st.pills(lbl, intake.options_for(fd), selection_mode="multi",
-                                      label_visibility="collapsed", key=f"pill_{key}_{name}") or []
-            elif kind == "checkbox":
-                vals[name] = st.checkbox(fd["label"], help=help_)
-            elif kind == "date":
-                d = st.date_input(lbl, value=None, format="YYYY-MM-DD", help=help_)
-                vals[name] = str(d) if d else ""
-            else:
-                vals[name] = st.text_input(lbl, help=help_)
-        submitted = st.form_submit_button("Submit for review", type="primary")
-        st.caption("An admin reads it first; it appears once approved.")
-        if submitted:
-            missing = [fd["label"] for fd in intake.data_fields(key)
-                       if fd["required"] and not (vals.get(fd["name"]) if isinstance(vals.get(fd["name"]), list)
-                                                  else (vals.get(fd["name"]) or "").strip())]
-            if missing:
-                st.error("Required: " + ", ".join(missing))
-            else:
-                intake.submit(_conn(), key, vals, PUBLIC_BASE)
-                st.success("Thanks — submitted for review. It'll appear once an admin approves it.")
+    st.caption(("Signed in as **" + email + "**: what you type here is saved to your account as you go, "
+                "so you can switch between sheets or come back later. ") if email else
+               "What you type is kept while you switch between sheets. Sign in to keep it between visits too. ")
+    if missing:
+        st.error("Please fill in the fields marked :red[**required**] below. Everything else you typed is kept.")
+
+    for fd in f["fields"]:
+        kind = fd["kind"]
+        if kind == "section":
+            st.markdown(f"##### {fd['label']}")
+            continue
+        name = fd["name"]
+        w = _wkey(key, name)
+        if fresh or w not in st.session_state:
+            v = draft.get(name, _empty_for(fd))
+            if kind == "email" and not v and email:
+                v = email
+            if kind == "date" and isinstance(v, str) and v:
+                import datetime as _d
+                try:
+                    v = _d.date.fromisoformat(v)
+                except ValueError:
+                    v = None
+            if kind == "select" and v not in intake.options_for(fd):
+                v = None
+            if kind == "multiselect":
+                v = [x for x in (v or []) if x in intake.options_for(fd)]
+            st.session_state[w] = v
+        star = (" :red[\\* required]" if name in missing else " :red[\\*]") if fd["required"] else ""
+        lbl = fd["label"] + star + ("  🔒 kept private" if fd["private"] else "")
+        help_ = fd.get("help")
+        if kind == "email" and email:
+            help_ = ((help_ + " ") if help_ else "") + "Filled in from your sign-in. Change it if you'd rather use another."
+        if kind == "textarea":
+            st.text_area(lbl, help=help_, key=w)
+        elif kind in ("select", "multiselect"):
+            st.caption(f"**{lbl}**" + (f"  \n{help_}" if help_ else ""))
+            st.pills(lbl, intake.options_for(fd), selection_mode="single" if kind == "select" else "multi",
+                     label_visibility="collapsed", key=w)
+        elif kind == "checkbox":
+            st.checkbox(fd["label"], help=help_, key=w)
+        elif kind == "date":
+            st.date_input(lbl, format="YYYY-MM-DD", help=help_, key=w)
+        else:
+            st.text_input(lbl, help=help_, key=w)
+
+    vals = _intake_values(key)
+    store[key] = {k: _flat_for_store(v) for k, v in vals.items()}
+    if email:
+        saved = {k: v for k, v in store[key].items() if not (k in {fd["name"] for fd in intake.data_fields(key)
+                                                                if fd["kind"] == "email"} and v == email)}
+        intake.save_draft(_conn(), email, key, saved)
+    if missing:
+        st.session_state[f"ik_missing_{key}"] = intake.missing_required(key, vals)
+    st.button("Submit for review", type="primary", key=f"ik_send_{key}", on_click=_intake_submit, args=(key, email))
+    st.caption("An admin reads it first; it appears once approved.")
+    emails = {fd["name"] for fd in intake.data_fields(key) if fd["kind"] == "email"}
+    _leave_guard(any(v not in (None, "", [], False) and not (k in emails and v == email)
+                     for d in store.values() for k, v in d.items()))
 
 
 def _render_opp_list(rows, _opp):
@@ -263,6 +362,8 @@ with st.sidebar.expander("💬 Send feedback"):
 # ===========================================================================
 # SUBMIT — public intake sheets (artist / studio / event) → pending + Discord
 # ===========================================================================
+if mode != "submit":
+    st.session_state["ik_last_sheet"] = None   # the sheets are off screen: redraw from the kept copy
 if mode == "submit":
     st.title("Add yourself or your studio")
     st.caption("Everything is reviewed before it appears publicly. Contact details stay private.")

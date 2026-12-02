@@ -6,7 +6,18 @@ All notable changes are documented here. This project distinguishes
 proof-of-concept features from production-ready ones in its docs.
 
 ## [Unreleased]
+### Added
+- **Walk Around the Glass** (`/fingerprint/walkaround.html`): a training page with a live
+  top-down demo of circling a piece on the Photo Mat, why height matters, what runs on the phone
+  and what reaches the server, and the maths. Linked from Check a Piece and Register Your Piece.
+
 ### Fixed
+- **Add yourself or your studio no longer loses what you typed.** Switching between the Artist,
+  Studio, Lineage and other sheets keeps each sheet's entries; a missing required field is marked
+  with a red "required" and nothing else is cleared; pressing Enter no longer submits half a
+  sheet. Signed-in people get their sign-in email filled in, and their half-filled sheets are
+  saved to their account as they go (`intake_drafts`), so they come back on the next visit. The
+  page asks before you leave it with unsubmitted entries.
 - **Scheduled blog posts.** A post whose `date` is later than today stays off the blog, feed,
   listing and homepage until that day; `glassdb-blog.timer` rebuilds the blog at 00:05 Eastern
   each morning, so it goes live without a deploy (`deploy/glassdb-blog.service`). The deploy now
