@@ -12,6 +12,11 @@ proof-of-concept features from production-ready ones in its docs.
   and what reaches the server, and the maths. Linked from Check a Piece and Register Your Piece.
 
 ### Fixed
+- **Homepage list rows no longer spill out of their column.** The older posts under Field notes,
+  and the "How it's run" and "Come say hi" lists on the homepage and the tour, put a link and its
+  surrounding text into separate grid cells, so the text wrapped one word per line down the narrow
+  number column. Each row's content is now one cell; the blog rows get a wider date column
+  (`.list.dated` in `paper.css`), and the homepage loads `paper.css?v=dated` so browsers fetch it.
 - **Add yourself or your studio no longer loses what you typed.** Switching between the Artist,
   Studio, Lineage and other sheets keeps each sheet's entries; a missing required field is marked
   with a red "required" and nothing else is cleared; pressing Enter no longer submits half a

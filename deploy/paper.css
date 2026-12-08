@@ -76,6 +76,8 @@ section.s{padding:clamp(4rem,9vw,8rem) 0;border-bottom:1px solid var(--rule)}
 .list{list-style:none;padding:0;margin:1.5rem 0 0;border-top:1px solid var(--rule)}
 .list li{display:grid;grid-template-columns:3rem 1fr;padding:1rem 0;border-bottom:1px solid var(--rule)}
 .list li span{font:400 12px var(--mono);color:var(--red);padding-top:.3rem}
+.list.dated li{grid-template-columns:7.5rem 1fr;gap:0 1rem}
+@media (max-width:560px){.list.dated li{grid-template-columns:1fr;gap:.3rem}}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,5rem);align-items:start}
 .tabs{display:flex;border-bottom:1px solid var(--ink);margin-top:1.5rem;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tabs button{white-space:nowrap}

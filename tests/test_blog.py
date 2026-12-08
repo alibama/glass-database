@@ -74,6 +74,10 @@ def test_build_pages_feed_listing_and_homepage(tmp_path):
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert idx.index("a-test-study") < idx.index("older.html")      # newest first
     assert "Draft" not in idx and not (out / "draft.html").exists()
+    home = landing.read_text(encoding="utf-8")                      # .list li is a 2-column grid:
+    assert '<ul class="list dated"' in home                          # date, then one cell holding
+    assert '<li><span>Sep 1, 2026</span><div><a href="/blog/older.html"' in home  # title + summary
+    assert "Old one.</div></li>" in home
     feed = ET.fromstring((out / "feed.xml").read_bytes())
     items = feed.findall("./channel/item")
     assert len(items) == 2 and items[0].find("link").text == "https://example.org/blog/a-test-study.html"

@@ -599,10 +599,11 @@ def render_landing_block(posts: list[dict]) -> str:
            f'<a class="ph" href="{post_url(p)}" aria-label="{html.escape(p["title"], quote=True)}">{feature_img(p)}</a></article>']
     rest = posts[1:3]
     if rest:
-        rows = "".join(f'<li><span>{html.escape(nice_date(q["date"]))}</span>'
+        # Two grid cells per row (paper.css .list li): the date, then the title and summary together.
+        rows = "".join(f'<li><span>{html.escape(nice_date(q["date"]))}</span><div>'
                        f'<a href="{post_url(q)}" style="text-decoration:none">{html.escape(q["title"])}</a>'
-                       f'{(" — " + html.escape(q["summary"])) if q["summary"] else ""}</li>' for q in rest)
-        out.append(f'<ul class="list" style="margin-top:2rem">{rows}</ul>')
+                       f'{(" — " + html.escape(q["summary"])) if q["summary"] else ""}</div></li>' for q in rest)
+        out.append(f'<ul class="list dated" style="margin-top:2rem">{rows}</ul>')
     return "\n".join(out)
 
 
