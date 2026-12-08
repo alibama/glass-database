@@ -12,6 +12,10 @@ proof-of-concept features from production-ready ones in its docs.
   and what reaches the server, and the maths. Linked from Check a Piece and Register Your Piece.
 
 ### Fixed
+- **Register Your Piece no longer makes you scroll past your whole collection.** Adding a new
+  piece now comes first in step 2, and below it only your five newest pieces show. A search box
+  (title, maker or year) finds an older one as you type, and "show all" lists everything. A piece
+  chosen elsewhere (a pairing link, a match) always shows, and Enter in the title adds the piece.
 - **Homepage list rows no longer spill out of their column.** The older posts under Field notes,
   and the "How it's run" and "Come say hi" lists on the homepage and the tour, put a link and its
   surrounding text into separate grid cells, so the text wrapped one word per line down the narrow

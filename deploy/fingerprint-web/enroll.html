@@ -217,6 +217,11 @@
   #gate .tag{border-radius:0; font-weight:500; letter-spacing:.08em; padding:4px 7px; background:var(--bg)}
   #gate .tag.fp{border-color:var(--hot)} #gate .tag.pub{border-color:var(--cool)} #gate .tag.pend{border-color:var(--ink-faint); color:var(--ink-faint)}
   .newpiece{display:flex; gap:8px; flex-wrap:wrap}
+  .findpiece input{width:100%; padding:10px 12px; border-radius:0; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px}
+  .findpiece input::placeholder{color:var(--ink-faint)}
+  .findpiece input:focus-visible{outline:2px solid var(--hot); outline-offset:1px}
+  .pieces-more{margin:-4px 0 10px}
+  .pieces-more button{background:none; border:0; padding:0; font:inherit; color:var(--hot); text-decoration:underline; cursor:pointer}
   .newpiece input{flex:1 1 140px; padding:10px 12px; border-radius:0; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; font-size:14px}
   .newpiece input::placeholder{color:var(--ink-faint)}
   .newpiece input:focus-visible{outline:2px solid var(--hot); outline-offset:1px}
@@ -353,15 +358,19 @@
 
     <section class="step" id="stepPiece" hidden>
       <div class="step-h"><span class="n">2</span><b>Which piece</b><span class="st" id="pieceSt"></span></div>
-      <p>Pick the piece this Glass ID belongs to. Pick it and its next step appears right here.</p>
-      <div class="pieces" id="pieces"><p class="fine">Loading your pieces…</p></div>
-      <div id="nextPanel" class="banner" hidden></div>
+      <p>Add a new piece, or find one you've already added. Pick it and its next step appears right here.</p>
       <div class="newpiece">
         <input id="newTitle" placeholder="New piece — title" maxlength="200">
         <input id="newMaker" placeholder="Maker (optional)" maxlength="200">
         <button class="btn" id="newBtn">Add</button>
       </div>
-      <p class="fine" style="margin-top:.6rem">Add makes a new piece with that title and picks it for you.</p>
+      <p class="fine" style="margin:.5rem 0 1rem">Add makes a new piece with that title and picks it for you.</p>
+      <div class="findpiece" id="findPiece" hidden>
+        <input id="pieceQ" type="search" placeholder="Find a piece — title, maker, year" autocomplete="off" aria-label="Find one of your pieces">
+      </div>
+      <div class="pieces" id="pieces"><p class="fine">Loading your pieces…</p></div>
+      <p class="fine pieces-more" id="piecesMore" hidden></p>
+      <div id="nextPanel" class="banner" hidden></div>
     </section>
 
     <section class="step" id="stepCapture">
@@ -845,6 +854,7 @@
     S.target=p||null; S.targetHadFp=!!(p&&p.fingerprint);
     if(S.candidates) renderCandidates();
     [...document.querySelectorAll(".piece")].forEach(el=>el.classList.toggle("sel",!!p&&+el.dataset.id===p.id));
+    if(p&&S.pieces&&S.pieces.length&&!document.querySelector(`.piece[data-id="${p.id}"]`)) renderPieces();  // chosen elsewhere (pairing link, match) but off the short list
     const chip=$("#targetChip");
     if(p){ chip.classList.remove("none"); chip.innerHTML=`Saving to <b>${esc(p.title)}</b>`; $("#pieceSt").textContent="chosen"; $("#pieceSt").classList.add("ok");
       $("#saveBtn").hidden=false; $("#saveBtn").textContent="Give “"+p.title+"” its Glass ID";
@@ -888,11 +898,33 @@
     else if(st==="pending") t.push('<span class="tag pend">in review</span>');
     return t.join("");
   }
+  // Only a few pieces show at once, so adding a new one never means scrolling past the whole
+  // collection: the newest few with no search, else the matches. The chosen piece always shows.
+  const PIECES_SHOWN=5, PIECES_MATCHES=20;
+  function pieceMatches(p,words){
+    const hay=[p.title,p.maker,p.year].filter(Boolean).join(" ").toLowerCase();
+    return words.every(w=>hay.includes(w));
+  }
   function renderPieces(){
-    const box=$("#pieces");
-    if(!S.pieces.length){ box.innerHTML='<p class="fine">No pieces yet — add one below. (Or create it with full details in <a href="/glowtbook/" style="color:var(--hot)">Glowtbook → Objects</a>.)</p>'; return; }
+    const box=$("#pieces"), more=$("#piecesMore"), find=$("#findPiece");
+    more.hidden=true; more.innerHTML="";
+    find.hidden=S.pieces.length<=PIECES_SHOWN;
+    if(!S.pieces.length){ box.innerHTML='<p class="fine">No pieces yet — add one above. (Or create it with full details in <a href="/glowtbook/" style="color:var(--hot)">Glowtbook → Objects</a>.)</p>'; return; }
+    const q=find.hidden?"":$("#pieceQ").value.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
+    const hits=words.length?S.pieces.filter(p=>pieceMatches(p,words)):S.pieces;
+    const cap=S.showAllPieces?hits.length:(words.length?PIECES_MATCHES:PIECES_SHOWN);
+    let shown=hits.slice(0,cap);
+    if(S.target&&!shown.some(p=>p.id===S.target.id)){ const t=S.pieces.find(p=>p.id===S.target.id); if(t) shown=[t,...shown]; }
     box.innerHTML="";
-    for(const p of S.pieces){
+    if(words.length&&!hits.length) box.innerHTML=`<p class="fine">None of your ${S.pieces.length} pieces match “${esc(q)}”.</p>`;
+    const hidden=hits.length-Math.min(hits.length,cap);
+    if(hidden>0){
+      more.hidden=false;
+      more.innerHTML=words.length?`${hidden} more match — keep typing, or <button type="button" id="piecesAll">show them all</button>.`
+        :`Your ${PIECES_SHOWN} newest of ${S.pieces.length} pieces. Search above to find an older one, or <button type="button" id="piecesAll">show all ${S.pieces.length}</button>.`;
+      $("#piecesAll").onclick=()=>{ S.showAllPieces=true; renderPieces(); };
+    }
+    for(const p of shown){
       const b=document.createElement("button"); b.type="button"; b.className="piece"; b.dataset.id=p.id;
       b.innerHTML=`<span class="t">${esc(p.title)}<small>${esc([p.maker,p.year].filter(Boolean).join(" · ")||"—")}</small></span><span class="tags">${pieceTags(p)}</span>`;
       b.onclick=()=>setTarget(S.target&&S.target.id===p.id?null:p);
@@ -933,11 +965,13 @@
     G.chip("#chip",{compact:true, onchange:(m)=>{ S.user=m; renderWho(); }}).then(m=>{ S.user=m&&m.signed_in?m:null; renderWho(); showDraftBanner(); });
     if(G.frag && G.frag.paired) toast("Paired with your Glowtbook account","ok");
   }
+  $("#pieceQ").addEventListener("input",()=>{ S.showAllPieces=false; renderPieces(); });
+  $("#newTitle").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#newBtn").click(); } });
   $("#newBtn").onclick=async()=>{
     const title=$("#newTitle").value.trim(); if(!title){ $("#newTitle").focus(); return; }
     $("#newBtn").disabled=true;
     try{ const p=await G.json("/me/objects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,maker:$("#newMaker").value.trim()})});
-      S.pieces.unshift(p); renderPieces(); setTarget(p); $("#newTitle").value=""; $("#newMaker").value=""; toast("Added “"+p.title+"”","ok");
+      S.pieces.unshift(p); $("#pieceQ").value=""; S.showAllPieces=false; S.target=p; renderPieces(); setTarget(p); $("#newTitle").value=""; $("#newMaker").value=""; toast("Added “"+p.title+"”","ok");
     }catch(e){ toast("Couldn't add: "+e.message,"warn"); } finally{ $("#newBtn").disabled=false; }
   };
 
