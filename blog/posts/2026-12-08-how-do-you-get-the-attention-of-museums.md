@@ -5,6 +5,8 @@ author: Papi J
 series: Essays
 summary: Being a pioneer is about half the answer. Across two thousand years, the glassmakers who held museums' attention changed what glass can do, who can make it, what it can mean or where it can go — and almost all of them had an institution in the room early and left a record museums could find.
 tags: museums, history, careers
+image: /img/blog/photo-mat-plinth-wide.jpg
+image_alt: The Glass Database Photo Mat on a white gallery plinth, with its colour bar, corner markers and centimetre scale
 ---
 
 ## The short answer
@@ -256,6 +258,8 @@ Be a pioneer in the full sense the record shows: open new ground, make it mean s
 6. **Cultivate collectors who give.** Whole collections reach museums as gifts, and a gift needs a collector who knows your work and its story.
 7. **Document everything.** Sign the work, date it, keep the drawings and write down what you were after. TGD's OPTICS interviews ask every maker what share of their work is documented well enough to trace in 20 years; for most of history, that share decided who was remembered.
 8. **Think in decades.** Curators watch a career for three or four years before buying. Eckhardt's Corning retrospective came 12 years after her first Guggenheim, and Driscoll's credit came a century late.
+
+<figure class="fig"><img src="/img/blog/photo-mat-plinth.jpg" alt="The Glass Database Photo Mat laid on a white gallery plinth: a colour bar along the top, black corner markers, a grey rectangle marked place the object here, and a centimetre scale along the bottom" width="864" height="1152" loading="lazy" style="max-width:440px;margin:0 auto"><figcaption>Documenting a piece starts before the first photo. The Glass Database Photo Mat, here on a gallery plinth, puts a colour bar, corner markers and a centimetre scale in every shot, so each picture records the piece's true colour and size along with its look. <a href="/fingerprint/enroll.html">Register your piece</a>.</figcaption></figure>
 
 The candid version: the 1962 generation walked into an empty room, and today's artists walk into a crowded one. Being early is no longer available. Being first at something that matters still is.
 

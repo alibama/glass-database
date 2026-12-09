@@ -7,6 +7,10 @@ proof-of-concept features from production-ready ones in its docs.
 
 ## [Unreleased]
 ### Added
+- **The museums essay has a photo.** The Photo Mat on a gallery plinth sits under "Document
+  everything", and a landscape crop fills the essay's picture on the homepage and blog
+  (`deploy/img/blog/photo-mat-plinth*.jpg`). A feature photo now sits on paper rather than the
+  brown placeholder gradient, which muddied light pictures.
 - **Walk Around the Glass** (`/fingerprint/walkaround.html`): a training page with a live
   top-down demo of circling a piece on the Photo Mat, why height matters, what runs on the phone
   and what reaches the server, and the maths. Linked from Check a Piece and Register Your Piece.

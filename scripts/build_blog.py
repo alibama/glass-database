@@ -181,7 +181,7 @@ def render_markdown(md: str) -> str:
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
          '<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500'
          '&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">\n'
-         '<link rel="stylesheet" href="/paper.css">\n'
+         '<link rel="stylesheet" href="/paper.css?v=feature-photo">\n'
          '<script src="/site.js"></script>')
 
 # The site's primary menu, as on the homepage (deploy/landing-index.html).
